@@ -419,6 +419,97 @@ override the endpoint defaults."
       (when (buffer-live-p buffer)
         (kill-buffer buffer)))))
 
+(defun ookcite--import-filename (format)
+  "Return the upload filename for bibliography FORMAT."
+  (if (and (stringp format) (string-match-p "\\`ris\\'" format))
+      "import.ris"
+    "import.bib"))
+
+(defun ookcite--multipart-file (filename content)
+  "Return a cons of content type and body for one file part named \"file\".
+
+FILENAME is the part filename.  CONTENT is the file text."
+  (let* ((boundary (concat "ookcite"
+                           (md5 (concat filename "\0" content
+                                        (format "%s" (random))))))
+         (body (concat "--" boundary "\r\n"
+                       "Content-Disposition: form-data; name=\"file\"; filename=\""
+                       filename "\"\r\n"
+                       "Content-Type: text/plain; charset=utf-8\r\n"
+                       "\r\n"
+                       content
+                       "\r\n--" boundary "--\r\n")))
+    (cons (concat "multipart/form-data; boundary=" boundary) body)))
+
+(defun ookcite--request-file (endpoint filename content params &optional callback)
+  "POST one file part to ENDPOINT.
+
+PARAMS supplies path parameters such as the collection id.  When
+CALLBACK is non-nil, the call is asynchronous and CALLBACK receives
+ERROR and RESULT."
+  (let* ((part (ookcite--multipart-file filename content))
+         (url-request-method "POST")
+         (url-request-data (encode-coding-string (cdr part) 'utf-8))
+         (url-request-extra-headers
+          (cons (cons "Content-Type" (car part))
+                (ookcite--headers)))
+         (url (ookcite--url endpoint params)))
+    (if callback
+        (url-retrieve url #'ookcite--request-async-callback
+                      (list callback nil) t t)
+      (let ((buffer (url-retrieve-synchronously
+                     url t t ookcite-request-timeout)))
+        (unless buffer
+          (signal 'ookcite-error (list (format "No response from %s" url))))
+        (unwind-protect
+            (with-current-buffer buffer
+              (ookcite--read-response))
+          (when (buffer-live-p buffer)
+            (kill-buffer buffer)))))))
+
+(defun ookcite--format-import-result (result)
+  "Return a short summary of an import RESULT."
+  (if (not (listp result))
+      (format "%S" result)
+    (format "Added %s, duplicates skipped %s, needs review %s"
+            (or (ookcite--get result 'added) 0)
+            (or (ookcite--get result 'duplicates_skipped) 0)
+            (or (ookcite--get result 'needs_review) 0))))
+
+(defun ookcite--format-collections (collections)
+  "Return one line per collection in COLLECTIONS."
+  (if (not (and (listp collections) (listp (car collections))))
+      (format "%S" collections)
+    (mapconcat
+     (lambda (collection)
+       (format "%s\t%s entries\t%s"
+               (or (ookcite--get collection 'name) "?")
+               (or (ookcite--get collection 'entry_count) 0)
+               (or (ookcite--get collection 'id) "")))
+     collections
+     "\n")))
+
+(defun ookcite--format-share (result)
+  "Return the share URL from RESULT, without analytics secrets."
+  (let ((url (ookcite--get result 'url))
+        (short (ookcite--get result 'short_url)))
+    (string-join (delq nil (list url short)) "\n")))
+
+(defun ookcite--format-duplicates (matches)
+  "Return one line per duplicate match in MATCHES."
+  (cond
+   ((null matches) "No duplicates found.")
+   ((not (listp matches)) (format "%S" matches))
+   (t
+    (mapconcat
+     (lambda (match)
+       (format "%s\t%s\t%s"
+               (or (ookcite--get match 'match_type) "?")
+               (or (ookcite--get match 'similarity) "?")
+               (or (ookcite--get match 'entry_id) "?")))
+     matches
+     "\n"))))
+
 (defun ookcite-request-async (endpoint data callback
                                        &optional method query params raw)
   "Asynchronously call OokCite ENDPOINT and invoke CALLBACK.
@@ -1052,7 +1143,8 @@ not match an existing collection."
 (defun ookcite-list-collections ()
   "Display OokCite collections visible to the configured API key."
   (interactive)
-  (ookcite--display "*ookcite collections*" (ookcite-request 'collections)))
+  (ookcite--display "*ookcite collections*"
+                    (ookcite--format-collections (ookcite-request 'collections))))
 
 ;;;###autoload
 (defun ookcite-import-bibliography-file (file collection-id format)
@@ -1066,13 +1158,14 @@ FORMAT is usually `bibtex' or `ris'."
          (completing-read "Format: " '("bibtex" "ris") nil t nil nil "bibtex")))
   (ookcite--display
    "*ookcite import*"
-   (ookcite-request
-    'collection-import
-    `((content . ,(with-temp-buffer
-                    (insert-file-contents file)
-                    (buffer-string)))
-      (format . ,format))
-    "POST" nil `((id . ,collection-id)))))
+   (ookcite--format-import-result
+    (ookcite--request-file
+     'collection-import
+     (ookcite--import-filename format)
+     (with-temp-buffer
+       (insert-file-contents file)
+       (buffer-string))
+     `((id . ,collection-id))))))
 
 ;;;###autoload
 (defun ookcite-add-entry-to-collection (entry collection-id
@@ -1081,11 +1174,11 @@ FORMAT is usually `bibtex' or `ris'."
 
 KEY overrides the generated citation key.  PDF-FILE is written to the
 BibTeX `file' field when non-nil."
-  (ookcite-request
+  (ookcite--request-file
    'collection-import
-   `((content . ,(ookcite-entry-bibtex entry key pdf-file))
-     (format . "bibtex"))
-   "POST" nil `((id . ,collection-id))))
+   "import.bib"
+   (ookcite-entry-bibtex entry key pdf-file)
+   `((id . ,collection-id))))
 
 ;;;###autoload
 (defun ookcite-add-entry-to-collection-async (entry collection-id callback
@@ -1094,12 +1187,12 @@ BibTeX `file' field when non-nil."
 
 CALLBACK receives ERROR and RESULT.  KEY and PDF-FILE behave as in
 `ookcite-add-entry-to-collection'."
-  (ookcite-request-async
+  (ookcite--request-file
    'collection-import
-   `((content . ,(ookcite-entry-bibtex entry key pdf-file))
-     (format . "bibtex"))
-   callback
-   "POST" nil `((id . ,collection-id))))
+   "import.bib"
+   (ookcite-entry-bibtex entry key pdf-file)
+   `((id . ,collection-id))
+   callback))
 
 ;;;###autoload
 (defun ookcite-add-doi-to-collection-async (doi collection-id callback
@@ -1199,13 +1292,16 @@ PDF-FILE is written to the generated BibTeX `file' field when non-nil."
   (interactive
    (list (ookcite--read-collection-id)
          (read-string "DOI or citation query: ")))
-  (ookcite--display
-   "*ookcite duplicates*"
-   (ookcite-request
-    'collection-check-duplicates
-    `((query . ,query)
-      (use_live_queries . ,(if ookcite-use-live-queries t :json-false)))
-    "POST" nil `((id . ,collection-id)))))
+  (let* ((entries (ookcite--candidate-metadata-list
+                   (ookcite-resolve-sync query)))
+         (entry (ookcite--read-entry entries)))
+    (ookcite--display
+     "*ookcite duplicates*"
+     (ookcite--format-duplicates
+      (ookcite-request
+       'collection-check-duplicates
+       `((metadata . ,entry))
+       "POST" nil `((id . ,collection-id)))))))
 
 ;;;###autoload
 (defun ookcite-share-collection (collection-id)
@@ -1213,8 +1309,9 @@ PDF-FILE is written to the generated BibTeX `file' field when non-nil."
   (interactive (list (ookcite--read-collection-id)))
   (ookcite--display
    "*ookcite share*"
-   (ookcite-request 'collection-share nil "POST" nil
-                    `((id . ,collection-id)))))
+   (ookcite--format-share
+    (ookcite-request 'collection-share nil "POST" nil
+                     `((id . ,collection-id))))))
 
 (defun ookcite-ridley--json-file (file)
   "Read FILE as JSON and return alists/lists."

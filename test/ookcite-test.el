@@ -106,25 +106,20 @@
                   (date . ((year . 1911)))
                   (doi . "10.5555/collection")))
          (captured nil))
-    (cl-letf (((symbol-function 'ookcite-request)
-               (lambda (endpoint data method query params &optional raw)
-                 (setq captured
-                       (list endpoint data method query params raw))
-                 '((imported . 1)))))
+    (cl-letf (((symbol-function 'ookcite--request-file)
+               (lambda (endpoint filename content params &optional callback)
+                 (setq captured (list endpoint filename content params callback))
+                 '((added . 1)))))
       (should (equal (ookcite-add-entry-to-collection
                       entry "readings" "curie1911" "/tmp/curie.pdf")
-                     '((imported . 1))))
-      (pcase-let ((`(,endpoint ,data ,method ,query ,params ,raw) captured))
+                     '((added . 1))))
+      (pcase-let ((`(,endpoint ,filename ,content ,params ,callback) captured))
         (should (eq endpoint 'collection-import))
-        (should (equal method "POST"))
-        (should-not query)
-        (should-not raw)
+        (should (equal filename "import.bib"))
+        (should-not callback)
         (should (equal params '((id . "readings"))))
-        (should (equal (ookcite--get data 'format) "bibtex"))
-        (should (string-match-p "@article{curie1911,"
-                                (ookcite--get data 'content)))
-        (should (string-match-p "file = {/tmp/curie.pdf},"
-                                (ookcite--get data 'content)))))))
+        (should (string-match-p "@article{curie1911," content))
+        (should (string-match-p "file = {/tmp/curie.pdf}," content))))))
 
 (ert-deftest ookcite-test-add-doi-to-collection-uses-lookup-result ()
   (let ((entry '((title . "Lookup Paper")
@@ -236,6 +231,35 @@
               (should (string-search "Archived" (buffer-string))))))
       (delete-directory dir t)
       (delete-directory cache-dir t))))
+
+(ert-deftest ookcite-test-import-upload-is-a-file-part ()
+  (let ((part (ookcite--multipart-file "import.bib" "@article{key,\n}\n")))
+    (should (string-prefix-p "multipart/form-data; boundary=ookcite" (car part)))
+    (should (string-search "name=\"file\"" (cdr part)))
+    (should (string-search "filename=\"import.bib\"" (cdr part)))
+    (should (string-search "@article{key," (cdr part)))
+    (should (string-suffix-p "--\r\n" (cdr part)))))
+
+(ert-deftest ookcite-test-import-filename-follows-format ()
+  (should (equal (ookcite--import-filename "ris") "import.ris"))
+  (should (equal (ookcite--import-filename "bibtex") "import.bib"))
+  (should (equal (ookcite--import-filename nil) "import.bib")))
+
+(ert-deftest ookcite-test-collection-summaries-omit-secrets ()
+  (should (equal (ookcite--format-collections
+                  '(((name . "Reading") (entry_count . 2) (id . "col-1")
+                     (share_token . "secret-token"))))
+                 "Reading\t2 entries\tcol-1"))
+  (should (equal (ookcite--format-share
+                  '((url . "https://example.test/share/abc")
+                    (short_url . "https://example.test/s/abc")
+                    (share_token . "abc")
+                    (antics_tracker_token . "do-not-show")))
+                 "https://example.test/share/abc\nhttps://example.test/s/abc"))
+  (should (equal (ookcite--format-duplicates nil) "No duplicates found."))
+  (should (equal (ookcite--format-import-result
+                  '((added . 1) (duplicates_skipped . 2) (needs_review . 0)))
+                 "Added 1, duplicates skipped 2, needs review 0")))
 
 (ert-deftest ookcite-test-ridley-completion-annotation-keeps-zip-pdf-cold ()
   (let* ((dir (make-temp-file "ookcite-ridley-zip-src" t))
@@ -469,25 +493,21 @@
                   (doi . "10.5555/async")))
          captured
          callback-result)
-    (cl-letf (((symbol-function 'ookcite-request-async)
-               (lambda (endpoint data callback method query params &optional raw)
-                 (setq captured
-                       (list endpoint data method query params raw))
-                 (funcall callback nil '((imported . 1))))))
+    (cl-letf (((symbol-function 'ookcite--request-file)
+               (lambda (endpoint filename content params &optional callback)
+                 (setq captured (list endpoint filename content params))
+                 (funcall callback nil '((added . 1))))))
       (ookcite-add-entry-to-collection-async
        entry "systems"
        (lambda (error result)
          (setq callback-result (list error result)))
        "hopper1952" "/tmp/hopper.pdf")
-      (pcase-let ((`(,endpoint ,data ,method ,query ,params ,raw) captured))
+      (pcase-let ((`(,endpoint ,filename ,content ,params) captured))
         (should (eq endpoint 'collection-import))
-        (should (equal method "POST"))
-        (should-not query)
-        (should-not raw)
+        (should (equal filename "import.bib"))
         (should (equal params '((id . "systems"))))
-        (should (string-match-p "@misc{hopper1952,"
-                                (ookcite--get data 'content))))
-      (should (equal callback-result '(nil ((imported . 1))))))))
+        (should (string-match-p "@misc{hopper1952," content)))
+      (should (equal callback-result '(nil ((added . 1))))))))
 
 (ert-deftest ookcite-test-ridley-find-item-by-key ()
   (let ((item '((itemType . "journalArticle")
