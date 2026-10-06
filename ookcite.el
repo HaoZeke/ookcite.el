@@ -400,11 +400,41 @@ When RAW is non-nil, return the body as text."
               (list (ookcite--error-message status body) status body)))
     (ookcite--parse-body raw)))
 
+(defun ookcite--socks-proxy ()
+  "Return a socks.el server entry when the environment proxy is SOCKS.
+
+`url' reads socks5h://HOST:PORT as an HTTP proxy.  Cloudflare then
+rejects the request."
+  (let ((proxy (or (getenv "ALL_PROXY")
+                   (getenv "all_proxy")
+                   (getenv "https_proxy")
+                   (getenv "HTTPS_PROXY"))))
+    (when (and (stringp proxy)
+               (string-match
+                "\\`socks5h?://\\([^:/]+\\):\\([0-9]+\\)" proxy))
+      (list "ookcite"
+            (match-string 1 proxy)
+            (string-to-number (match-string 2 proxy))
+            5))))
+
+(defmacro ookcite--with-proxy (&rest body)
+  "Run BODY with a SOCKS gateway when the environment asks for one."
+  (declare (indent 0))
+  `(let ((ookcite--socks (ookcite--socks-proxy)))
+     (if (not ookcite--socks)
+         (progn ,@body)
+       (require 'socks)
+       (let ((url-gateway-method 'socks)
+             (socks-server ookcite--socks)
+             (url-proxy-services nil))
+         ,@body))))
+
 (defun ookcite-request (endpoint &optional data method query params raw)
   "Synchronously call OokCite ENDPOINT.
 
 DATA is JSON-encoded when non-nil.  METHOD, QUERY, PARAMS, and RAW
 override the endpoint defaults."
+  (ookcite--with-proxy
   (let* ((url-request-method (or method (ookcite--endpoint-method endpoint)))
          (url-request-data (and data (ookcite--json-encode data)))
          (url-request-extra-headers (ookcite--headers data))
@@ -417,7 +447,7 @@ override the endpoint defaults."
         (with-current-buffer buffer
           (ookcite--read-response raw))
       (when (buffer-live-p buffer)
-        (kill-buffer buffer)))))
+        (kill-buffer buffer))))))
 
 (defun ookcite--import-filename (format)
   "Return the upload filename for bibliography FORMAT."
@@ -447,6 +477,7 @@ FILENAME is the part filename.  CONTENT is the file text."
 PARAMS supplies path parameters such as the collection id.  When
 CALLBACK is non-nil, the call is asynchronous and CALLBACK receives
 ERROR and RESULT."
+  (ookcite--with-proxy
   (let* ((part (ookcite--multipart-file filename content))
          (url-request-method "POST")
          (url-request-data (encode-coding-string (cdr part) 'utf-8))
@@ -465,7 +496,7 @@ ERROR and RESULT."
             (with-current-buffer buffer
               (ookcite--read-response))
           (when (buffer-live-p buffer)
-            (kill-buffer buffer)))))))
+            (kill-buffer buffer))))))))
 
 (defun ookcite--format-import-result (result)
   "Return a short summary of an import RESULT."
@@ -517,13 +548,14 @@ ERROR and RESULT."
 CALLBACK receives two arguments: ERROR and RESULT.  ERROR is nil on
 success.  DATA, METHOD, QUERY, PARAMS, and RAW behave as in
 `ookcite-request'."
-  (let* ((url-request-method (or method (ookcite--endpoint-method endpoint)))
-         (url-request-data (and data (ookcite--json-encode data)))
-         (url-request-extra-headers (ookcite--headers data))
-         (url (ookcite--url endpoint params query)))
-    (url-retrieve
-     url #'ookcite--request-async-callback
-     (list callback raw) t t)))
+  (ookcite--with-proxy
+    (let* ((url-request-method (or method (ookcite--endpoint-method endpoint)))
+           (url-request-data (and data (ookcite--json-encode data)))
+           (url-request-extra-headers (ookcite--headers data))
+           (url (ookcite--url endpoint params query)))
+      (url-retrieve
+       url #'ookcite--request-async-callback
+       (list callback raw) t t))))
 
 (defun ookcite--request-async-callback (status callback raw)
   "Parse async request STATUS and pass the result to CALLBACK.
@@ -656,7 +688,7 @@ FILTERS is an alist containing optional author, journal, year, affiliation,
 orcid, or similar resolver filters.  USE-LIVE toggles live upstream
 queries.  MAX-CANDIDATES controls the resolver candidate count."
   `((input . ((kind . "text") (text . ,query)))
-    (filters . ,(or filters '()))
+    (filters . ,(or filters (make-hash-table)))
     (options . ((max_candidates . ,(or max-candidates ookcite-max-candidates))
                 (prefer_exact_identifier . t)
                 (use_live_queries . ,(if use-live t :json-false))))))

@@ -240,6 +240,11 @@
     (should (string-search "@article{key," (cdr part)))
     (should (string-suffix-p "--\r\n" (cdr part)))))
 
+(ert-deftest ookcite-test-resolve-payload-sends-empty-filters-object ()
+  (let ((encoded (ookcite--json-encode (ookcite--resolve-payload "10.1/x"))))
+    (should (string-search "\"filters\":{}" encoded))
+    (should-not (string-search "\"filters\":null" encoded))))
+
 (ert-deftest ookcite-test-import-filename-follows-format ()
   (should (equal (ookcite--import-filename "ris") "import.ris"))
   (should (equal (ookcite--import-filename "bibtex") "import.bib"))
