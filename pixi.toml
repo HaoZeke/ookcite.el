@@ -1,0 +1,16 @@
+[workspace]
+name = "ookcite.el"
+channels = ["conda-forge"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
+
+# Emacs (Package-Requires asks for 27.1 or newer) and make, which drives
+# the ERT suite, byte compilation and checkdoc the same way CI does.
+[dependencies]
+emacs = ">=27.1"
+make = "*"
+
+[tasks]
+test = "make test"
+compile = "make compile"
+checkdoc = "make checkdoc"
+check = "make check"
