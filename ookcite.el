@@ -472,7 +472,7 @@ FILENAME is the part filename.  CONTENT is the file text."
     (cons (concat "multipart/form-data; boundary=" boundary) body)))
 
 (defun ookcite--request-file (endpoint filename content params &optional callback)
-  "POST one file part to ENDPOINT.
+  "POST one file part named FILENAME with CONTENT to ENDPOINT.
 
 PARAMS supplies path parameters such as the collection id.  When
 CALLBACK is non-nil, the call is asynchronous and CALLBACK receives
