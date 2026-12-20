@@ -5,12 +5,15 @@ PACKAGE_LINT_LOAD_PATH ?=
 PACKAGE_USER_DIR_EVAL = $(if $(PACKAGE_USER_DIR),--eval "(setq package-user-dir \"$(PACKAGE_USER_DIR)\")")
 PACKAGE_LINT_LOAD_FLAGS = $(foreach dir,$(PACKAGE_LINT_LOAD_PATH),-L $(dir))
 
-.PHONY: check test compile package-lint package-lint-install checkdoc clean
+.PHONY: check test test-pandoc compile package-lint package-lint-install checkdoc clean
 
 check: test compile checkdoc
 
 test:
 	$(EMACS) -Q --batch -L . -l test/ookcite-test.el -f ert-run-tests-batch-and-exit
+
+test-pandoc:
+	sh test/pandoc/run.sh
 
 compile:
 	$(EMACS) -Q --batch -L . -f batch-byte-compile ookcite.el
