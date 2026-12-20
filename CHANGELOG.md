@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Citation insertion wrote a bare `cite:@key`, which neither Org's citation export nor Pandoc reads. It now writes `[cite:@key]`, or `[@key]` with `ookcite-citation-syntax` set to `pandoc`, and adds a second key to a citation that is already there.
 - `ookcite-export-problems` signaled `invalid-regexp` on every post. The Pandoc citation pattern used `[^][:\n]`, which Emacs reads as a named character class.
+- A byte-compiled session ignored the SOCKS proxy. `socks-server` was bound before `socks.el` was loaded, so lexical binding made the binding local.
 
 ## [0.1.0] - 2026-12-17
 

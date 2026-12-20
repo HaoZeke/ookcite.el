@@ -430,6 +430,10 @@ rejects the request."
             (string-to-number (match-string 2 proxy))
             5))))
 
+;; `socks.el' defines this.  Declare it here so the `let' in
+;; `ookcite--with-proxy' is dynamic when this file is compiled first.
+(defvar socks-server)
+
 (defmacro ookcite--with-proxy (&rest body)
   "Run BODY with a SOCKS gateway when the environment asks for one."
   (declare (indent 0))
