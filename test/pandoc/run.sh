@@ -34,8 +34,10 @@ else
 fi
 
 # 2. link-citations off: the filter links a single-key cite.
+# Pandoc 3's HTML writer splits the tag and adds role="doc-biblioref",
+# so the href is not the single-line <a href="#ref-KEY"> the writer used to print.
 out=$(run -M link-citations=false)
-check "single cite linked by the filter" '<a href="#ref-goswami2026">'
+check "single cite linked by the filter" 'href="#ref-goswami2026"'
 
 # 3. A style that prints no DOI: the filter adds one for the two entries that
 #    have a DOI in sample.bib, and none for the book.
