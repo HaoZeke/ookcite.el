@@ -83,6 +83,17 @@
 (ert-deftest oc-ookcite-test-pandoc-filter-found-in-repo ()
   (should (file-exists-p (oc-ookcite-pandoc-filter-file))))
 
+(ert-deftest oc-ookcite-test-setup-defers-until-pandoc-cite-loads ()
+  (skip-unless (not (featurep 'ox-hugo-pandoc-cite)))
+  (let ((org-hugo-pandoc-cite-pandoc-args-list '("--citeproc"))
+        (after-load-functions nil))
+    (oc-ookcite-setup-ox-hugo-pandoc)
+    (should (member #'oc-ookcite--after-pandoc-cite-load after-load-functions))
+    (should (equal org-hugo-pandoc-cite-pandoc-args-list '("--citeproc")))
+    (oc-ookcite--after-pandoc-cite-load "/pkg/ox-hugo-pandoc-cite.el")
+    (should (equal (car (last org-hugo-pandoc-cite-pandoc-args-list))
+                   (concat "--lua-filter=" (oc-ookcite-pandoc-filter-file))))))
+
 (ert-deftest oc-ookcite-test-setup-ox-hugo-pandoc-appends-after-citeproc ()
   (let ((org-hugo-pandoc-cite-pandoc-args-list '("-f" "markdown" "--citeproc")))
     (oc-ookcite--add-pandoc-filter)
