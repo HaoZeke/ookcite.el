@@ -258,6 +258,7 @@ BACKEND defaults to html.  The post names the ookcite processor."
 
 (ert-deftest oc-ookcite-test-mixed-post-goes-to-pandoc ()
   "In an ox-hugo post with Pandoc citations every [cite:...] becomes [@key]."
+  (skip-unless (require 'citeproc nil t))
   (let ((html (oc-ookcite-test--export-text
                (concat "#+hugo_pandoc_citations: t\n\n"
                        "See [cite:@goswami2026] and [cite/t:@henkelman2000], "
@@ -304,6 +305,7 @@ BACKEND defaults to html.  The post names the ookcite processor."
                             html))))
 
 (ert-deftest oc-ookcite-test-nocite-front-matter-counts-as-pandoc-content ()
+  (skip-unless (require 'citeproc nil t))
   (let ((html (oc-ookcite-test--export-text
                (concat "#+hugo_pandoc_citations: t\n"
                        "#+hugo_custom_front_matter: :nocite '(@henkelman2000)\n\n"
