@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `ookcite-export-problems` signaled `invalid-regexp` on every post. The Pandoc citation pattern used `[^][:\n]`, which Emacs reads as a named character class.
 - A byte-compiled session ignored the SOCKS proxy. `socks-server` was bound before `socks.el` was loaded, so lexical binding made the binding local.
 
+### Changed
+- `oc-ookcite.el` requires Emacs 29.1. `org-cite-get-processor` was added in that version, and package-lint rejects an Emacs 28.1 dependency.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

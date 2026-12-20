@@ -5,7 +5,7 @@
 ;; Author: Rohit Goswami <rgoswami@ieee.org>
 ;; Maintainer: Rohit Goswami <rgoswami@ieee.org>
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "28.1") (org "9.5") (citeproc "0.9"))
+;; Package-Requires: ((emacs "29.1") (org "9.5") (citeproc "0.9"))
 ;; Keywords: bib, hypermedia, wp
 ;; URL: https://github.com/HaoZeke/ookcite.el
 
