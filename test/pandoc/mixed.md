@@ -1,0 +1,1 @@
+The org-cite pass handed over [see @goswami2026, p. 3; @henkelman2000], then the text form @goswami2026 and the year [-@henkelman2000]. A Pandoc cite of a book is [@nodoi2020], and of the paper again [@goswami2026].
