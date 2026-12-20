@@ -658,6 +658,21 @@
     (should (cl-some (lambda (p) (string-match-p "cite_export" p)) problems))
     (should (cl-some (lambda (p) (string-match-p "print_bibliography" p)) problems))))
 
+(ert-deftest ookcite-test-export-ookcite-processor-is-accepted ()
+  (should-not
+   (ookcite-test--problems
+    (concat "#+bibliography: refs.bib\n#+cite_export: ookcite biblio/csl/ieee.csl\n"
+            "* Post\nThe paper [cite:@goswami2026].\n#+print_bibliography:\n")
+    3)))
+
+(ert-deftest ookcite-test-export-plain-processor-is-flagged ()
+  (let ((problems (ookcite-test--problems
+                   (concat "#+bibliography: refs.bib\n#+cite_export: basic\n"
+                           "* Post\nThe paper [cite:@goswami2026].\n#+print_bibliography:\n")
+                   3)))
+    (should (= (length problems) 1))
+    (should (string-match-p "prints plain text" (car problems)))))
+
 (ert-deftest ookcite-test-export-org-cite-complete ()
   (should-not
    (ookcite-test--problems

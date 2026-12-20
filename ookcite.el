@@ -2054,6 +2054,14 @@ ENTRY overrides the parsed BibTeX entry."
     (goto-char (point-min))
     (re-search-forward (format "^#\\+%s:" keyword) nil t)))
 
+(defun ookcite--buffer-keyword-value (keyword)
+  "Return the value of the first Org #+KEYWORD: line in the buffer, or nil."
+  (save-excursion
+    (goto-char (point-min))
+    (when (re-search-forward (format "^#\\+%s:[ \t]*\\(.*\\)$" keyword) nil t)
+      (let ((value (string-trim (match-string 1))))
+        (unless (string-empty-p value) value)))))
+
 (defun ookcite-export-problems ()
   "Return strings that say why the Org post at point may export without references.
 
@@ -2098,8 +2106,15 @@ with EXPORT_HUGO_PANDOC_CITATIONS and a bibliography."
           (when (and org-cites pandoc)
             (add "Has [cite:@key] citations while Pandoc citations are on. Turn EXPORT_HUGO_PANDOC_CITATIONS off for Org's export."))
           (when (and org-cites (not pandoc))
-            (unless (ookcite--buffer-has-keyword-p "cite_export")
-              (add "No #+cite_export: csl, so citations print as plain text."))
+            (let ((export (ookcite--buffer-keyword-value "cite_export")))
+              (cond
+               ((null export)
+                (add "No #+cite_export: ookcite (or csl), so citations print as plain text."))
+               ((not (string-match-p "\\`\\(?:ookcite\\|csl\\)\\(?:[ \t]\\|\\'\\)" export))
+                (add (format "#+cite_export: %s prints plain text. Use ookcite or csl." export)))
+               ((and (string-prefix-p "ookcite" export)
+                     (not (locate-library "oc-ookcite")))
+                (add "#+cite_export: ookcite, but oc-ookcite.el is not on the load-path."))))
             (unless (string-match-p "^#\\+print_bibliography:" text)
               (add "No #+print_bibliography:, so there is no reference list."))
             (unless (or bibliography
