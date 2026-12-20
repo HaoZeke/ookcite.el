@@ -82,6 +82,7 @@ machine ookcite-api.turtletech.us login apikey password ookc_...
 | `C-c C-o a` | `ookcite-add-citation-to-bib` |
 | `C-c C-o A` | `ookcite-add-citation-to-collection` |
 | `C-c C-o D` | `ookcite-add-doi-to-collection` |
+| `C-c C-o x` | `ookcite-check-export` |
 | `C-c C-o f` | `ookcite-format-doi` |
 | `C-c C-o l` | `ookcite-lookup-doi` |
 | `C-c C-o p` | `ookcite-parse-region` |
@@ -165,3 +166,19 @@ point the target at it:
 ```sh
 make package-lint PACKAGE_LINT_LOAD_PATH=/path/to/package-lint
 ```
+
+## Citations in exported posts
+
+`ookcite-insert-org-cite` writes a whole citation, `[cite:@key]` by default.
+Set `ookcite-citation-syntax` to `pandoc` to write `[@key]` instead.
+
+ox-hugo exports one form per post, so the form has to match the post:
+
+- `[cite:@key]` needs `#+bibliography:`, `#+cite_export: csl` and
+  `#+print_bibliography:`, with Pandoc citations off.
+- `[@key]` needs `:EXPORT_HUGO_PANDOC_CITATIONS: t` and a bibliography
+  (`:EXPORT_BIBLIOGRAPHY:` or `#+bibliography:`).
+
+A link to an OokCite collection is not a citation. `ookcite-check-export` reports
+a post that links a collection but cites nothing, mixes the two forms, or lacks the
+bibliography settings for the form it uses.

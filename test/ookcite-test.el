@@ -619,5 +619,51 @@
       (should (equal (buffer-string)
                      "[[https://example.test/a][a link]] [cite:@k]")))))
 
+(defun ookcite-test--problems (text &optional line)
+  "Return the export problems of the org TEXT with point on LINE."
+  (require 'org)
+  (with-temp-buffer
+    (insert text)
+    (org-mode)
+    (goto-char (point-min))
+    (forward-line (or line 0))
+    (ookcite-export-problems)))
+
+(ert-deftest ookcite-test-export-link-without-citation ()
+  (let ((problems (ookcite-test--problems
+                   (concat "* Post\n:PROPERTIES:\n:EXPORT_FILE_NAME: p\n:END:\n"
+                           "See [[https://ookcite.turtletech.us/shared/L2QsKqxSwBhu][refs]].\n")
+                   4)))
+    (should (= (length problems) 1))
+    (should (string-match-p "no citation" (car problems)))))
+
+(ert-deftest ookcite-test-export-pandoc-post-is-clean ()
+  (should-not
+   (ookcite-test--problems
+    (concat "* Post\n:PROPERTIES:\n:EXPORT_HUGO_PANDOC_CITATIONS: t\n"
+            ":EXPORT_BIBLIOGRAPHY: biblio/myWork.bib\n:END:\n"
+            "The paper [@goswami2026] and [[https://ookcite.turtletech.us/shared/L2QsKqxSwBhu][refs]].\n")
+    5)))
+
+(ert-deftest ookcite-test-export-pandoc-without-property ()
+  (let ((problems (ookcite-test--problems
+                   "* Post\nThe paper [@goswami2026] says so.\n" 1)))
+    (should (= (length problems) 1))
+    (should (string-match-p "not set" (car problems)))))
+
+(ert-deftest ookcite-test-export-org-cite-needs-bibliography-printed ()
+  (let ((problems (ookcite-test--problems
+                   (concat "#+bibliography: refs.bib\n* Post\nThe paper [cite:@goswami2026].\n")
+                   2)))
+    (should (cl-some (lambda (p) (string-match-p "cite_export" p)) problems))
+    (should (cl-some (lambda (p) (string-match-p "print_bibliography" p)) problems))))
+
+(ert-deftest ookcite-test-export-org-cite-complete ()
+  (should-not
+   (ookcite-test--problems
+    (concat "#+bibliography: refs.bib\n#+cite_export: csl\n* Post\n"
+            "The paper [cite:@goswami2026].\n#+print_bibliography:\n")
+    3)))
+
 (provide 'ookcite-test)
 ;;; ookcite-test.el ends here

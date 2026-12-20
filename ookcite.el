@@ -2028,6 +2028,100 @@ ENTRY overrides the parsed BibTeX entry."
          (key (ookcite-add-entry-to-bibliography entry bib-file pdf-file)))
     (ookcite-ridley-create-note entry pdf-file nil key)))
 
+;;; Export checks
+
+(defconst ookcite--shared-link-regexp
+  "https://ookcite\\.turtletech\\.us/shared/[A-Za-z0-9_-]\\{6,64\\}"
+  "Match a link to a public OokCite collection.")
+
+(defconst ookcite--org-cite-regexp "\\[cite[[:alnum:]/_-]*:[^]]*@[[:alnum:]_]"
+  "Match the start of an Org citation.")
+
+(defconst ookcite--pandoc-cite-regexp
+  "\\[\\(?:[^][:\n]*[ \t]\\)?-?@[[:alnum:]_][^][]*\\]"
+  "Match a Pandoc citation.")
+
+(declare-function org-before-first-heading-p "org" ())
+(declare-function org-back-to-heading "org" (&optional invisible-ok))
+(declare-function org-current-level "org" ())
+(declare-function org-up-heading-safe "org" ())
+(declare-function org-end-of-subtree "org" (&optional invisible-ok to-heading))
+(declare-function org-entry-get "org" (epom property &optional inherit literal-nil))
+
+(defun ookcite--buffer-has-keyword-p (keyword)
+  "Return non-nil when the buffer has an Org #+KEYWORD: line."
+  (save-excursion
+    (goto-char (point-min))
+    (re-search-forward (format "^#\\+%s:" keyword) nil t)))
+
+(defun ookcite-export-problems ()
+  "Return strings that say why the Org post at point may export without references.
+
+The post is the top-level subtree at point, or the whole buffer before the
+first heading.  The checks cover the two ways ox-hugo can print citations:
+Org's own export, with #+cite_export and #+print_bibliography, and Pandoc,
+with EXPORT_HUGO_PANDOC_CITATIONS and a bibliography."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (let* ((whole (org-before-first-heading-p))
+             (start (if whole
+                        (point-min)
+                      (org-back-to-heading t)
+                      (while (and (> (org-current-level) 1)
+                                  (org-up-heading-safe)))
+                      (point)))
+             (pandoc (progn
+                       (goto-char start)
+                       (or (and (not whole)
+                                (org-entry-get nil "EXPORT_HUGO_PANDOC_CITATIONS" t))
+                           (ookcite--buffer-has-keyword-p "hugo_pandoc_citations"))))
+             (bibliography (or (and (not whole)
+                                    (org-entry-get nil "EXPORT_BIBLIOGRAPHY" t))
+                               (ookcite--buffer-has-keyword-p "bibliography")))
+             (end (progn
+                    (goto-char start)
+                    (if whole (point-max)
+                      (org-end-of-subtree t t)
+                      (point))))
+             (text (buffer-substring-no-properties start end))
+             (org-cites (string-match-p ookcite--org-cite-regexp text))
+             (pandoc-cites (string-match-p ookcite--pandoc-cite-regexp text))
+             problems)
+        (cl-flet ((add (message) (push message problems)))
+          (when (and (string-match-p ookcite--shared-link-regexp text)
+                     (not org-cites)
+                     (not pandoc-cites))
+            (add "Links an OokCite list but has no citation, so it prints no references. Cite with [cite:@key] or [@key]."))
+          (when (and org-cites pandoc-cites)
+            (add "Mixes [cite:@key] and [@key]. ox-hugo exports one form per post."))
+          (when (and org-cites pandoc)
+            (add "Has [cite:@key] citations while Pandoc citations are on. Turn EXPORT_HUGO_PANDOC_CITATIONS off for Org's export."))
+          (when (and org-cites (not pandoc))
+            (unless (ookcite--buffer-has-keyword-p "cite_export")
+              (add "No #+cite_export: csl, so citations print as plain text."))
+            (unless (string-match-p "^#\\+print_bibliography:" text)
+              (add "No #+print_bibliography:, so there is no reference list."))
+            (unless (or bibliography
+                        (and (boundp 'org-cite-global-bibliography)
+                             (symbol-value 'org-cite-global-bibliography)))
+              (add "No #+bibliography: file for the citations.")))
+          (when (and pandoc-cites (not pandoc))
+            (add "Has [@key] citations but EXPORT_HUGO_PANDOC_CITATIONS is not set, so they print as text."))
+          (when (and pandoc pandoc-cites (not bibliography))
+            (add "Pandoc citations without EXPORT_BIBLIOGRAPHY or #+bibliography:.")))
+        (nreverse problems)))))
+
+;;;###autoload
+(defun ookcite-check-export ()
+  "Report why the Org post at point may export without citations or references."
+  (interactive)
+  (let ((problems (ookcite-export-problems)))
+    (if problems
+        (message "OokCite export check:\n- %s" (string-join problems "\n- "))
+      (message "OokCite export check: no problems found"))
+    problems))
+
 (defvar ookcite-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "C-c C-o c") #'ookcite-insert-org-cite)
@@ -2035,6 +2129,7 @@ ENTRY overrides the parsed BibTeX entry."
     (define-key map (kbd "C-c C-o a") #'ookcite-add-citation-to-bib)
     (define-key map (kbd "C-c C-o A") #'ookcite-add-citation-to-collection)
     (define-key map (kbd "C-c C-o D") #'ookcite-add-doi-to-collection)
+    (define-key map (kbd "C-c C-o x") #'ookcite-check-export)
     (define-key map (kbd "C-c C-o f") #'ookcite-format-doi)
     (define-key map (kbd "C-c C-o l") #'ookcite-lookup-doi)
     (define-key map (kbd "C-c C-o p") #'ookcite-parse-region)
