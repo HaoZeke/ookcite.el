@@ -192,8 +192,9 @@ Pandoc cannot print.
 
 ## Export processor for Org and ox-hugo
 
-`oc-ookcite.el` registers an org-cite export processor named `ookcite`. It needs
-Org 9.5 or later and the `citeproc` package, and it formats with the `csl` processor.
+`oc-ookcite.el` registers an org-cite export processor named `ookcite`.
+It needs Emacs 29.1 or later, with its Org 9.6, and the `citeproc` package.
+It formats with the `csl` processor.
 
 ```org
 #+bibliography: refs.bib
