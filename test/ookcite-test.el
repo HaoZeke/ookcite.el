@@ -680,5 +680,58 @@
             "The paper [cite:@goswami2026].\n#+print_bibliography:\n")
     3)))
 
+(defconst ookcite-test--mixed-post
+  (concat "#+bibliography: refs.bib\n#+cite_export: %s\n"
+          "* Post\n:PROPERTIES:\n:EXPORT_HUGO_PANDOC_CITATIONS: t\n:END:\n"
+          "See [cite:@goswami2026] and [@henkelman2000].\n#+print_bibliography:\n")
+  "A post that cites both ways, with a format string for the cite_export value.")
+
+(ert-deftest ookcite-test-export-mixed-post-is-accepted ()
+  "A post may cite with both [cite:@key] and [@key]."
+  (should-not (ookcite-test--problems
+               (format ookcite-test--mixed-post "ookcite biblio/csl/ieee.csl") 5)))
+
+(ert-deftest ookcite-test-export-mixed-post-with-csl-is-flagged ()
+  (let ((problems (ookcite-test--problems
+                   (format ookcite-test--mixed-post "csl") 5)))
+    (should (= (length problems) 1))
+    (should (string-match-p "Use ookcite" (car problems)))))
+
+(ert-deftest ookcite-test-export-mixed-post-needs-both-settings ()
+  (let ((problems (ookcite-test--problems
+                   (concat "#+bibliography: refs.bib\n#+cite_export: ookcite\n* Post\n"
+                           "See [cite:@goswami2026] and [@henkelman2000].\n"
+                           "#+print_bibliography:\n")
+                   3)))
+    (should (= (length problems) 1))
+    (should (string-match-p "EXPORT_HUGO_PANDOC_CITATIONS is not set" (car problems)))))
+
+(ert-deftest ookcite-test-export-org-cite-with-pandoc-on-needs-print-bibliography ()
+  (let ((problems (ookcite-test--problems
+                   (concat "#+bibliography: refs.bib\n#+cite_export: ookcite\n* Post\n"
+                           ":PROPERTIES:\n:EXPORT_HUGO_PANDOC_CITATIONS: t\n:END:\n"
+                           "See [cite:@goswami2026].\n")
+                   3)))
+    (should (cl-some (lambda (p) (string-match-p "print_bibliography" p)) problems))))
+
+(ert-deftest ookcite-test-export-mixed-post-needs-no-print-bibliography ()
+  "Pandoc prints the one list of a mixed post, so #+print_bibliography: is optional."
+  (should-not
+   (ookcite-test--problems
+    (concat "#+bibliography: refs.bib\n#+cite_export: ookcite\n"
+            "* Post\n:PROPERTIES:\n:EXPORT_HUGO_PANDOC_CITATIONS: t\n:END:\n"
+            "See [cite:@goswami2026] and [@henkelman2000].\n")
+    5)))
+
+(ert-deftest ookcite-test-export-mixed-post-flags-a-nocite-citation ()
+  (let ((problems (ookcite-test--problems
+                   (concat "#+bibliography: refs.bib\n#+cite_export: ookcite\n"
+                           "* Post\n:PROPERTIES:\n:EXPORT_HUGO_PANDOC_CITATIONS: t\n:END:\n"
+                           "See [cite:@goswami2026] and [@henkelman2000].\n"
+                           "[cite/n:@other2020]\n")
+                   5)))
+    (should (= (length problems) 1))
+    (should (string-match-p "nocite" (car problems)))))
+
 (provide 'ookcite-test)
 ;;; ookcite-test.el ends here

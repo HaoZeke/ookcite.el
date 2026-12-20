@@ -138,7 +138,8 @@ When nil, commands consult `org-cite-global-bibliography'."
 citations and a reference list.
 
 `pandoc' writes [@KEY].  ox-hugo hands that form to Pandoc when the post sets
-EXPORT_HUGO_PANDOC_CITATIONS.  ox-hugo cannot use both forms in one post."
+EXPORT_HUGO_PANDOC_CITATIONS.  A post can use both forms when the processor
+is ookcite: the processor writes each [cite:@KEY] as [@KEY]."
   :type '(choice (const :tag "Org citation [cite:@key]" org-cite)
                  (const :tag "Pandoc citation [@key]" pandoc))
   :group 'ookcite)
@@ -2074,7 +2075,9 @@ ENTRY overrides the parsed BibTeX entry."
 The post is the top-level subtree at point, or the whole buffer before the
 first heading.  The checks cover the two ways ox-hugo can print citations:
 Org's own export, with #+cite_export and #+print_bibliography, and Pandoc,
-with EXPORT_HUGO_PANDOC_CITATIONS and a bibliography."
+with EXPORT_HUGO_PANDOC_CITATIONS and a bibliography.  A post can use both,
+with the ookcite processor, which hands its [cite:@key] citations to Pandoc;
+Pandoc then prints the one list, so #+print_bibliography: is not needed."
   (save-excursion
     (save-restriction
       (widen)
@@ -2107,11 +2110,7 @@ with EXPORT_HUGO_PANDOC_CITATIONS and a bibliography."
                      (not org-cites)
                      (not pandoc-cites))
             (add "Links an OokCite list but has no citation, so it prints no references. Cite with [cite:@key] or [@key]."))
-          (when (and org-cites pandoc-cites)
-            (add "Mixes [cite:@key] and [@key]. ox-hugo exports one form per post."))
-          (when (and org-cites pandoc)
-            (add "Has [cite:@key] citations while Pandoc citations are on. Turn EXPORT_HUGO_PANDOC_CITATIONS off for Org's export."))
-          (when (and org-cites (not pandoc))
+          (when org-cites
             (let ((export (ookcite--buffer-keyword-value "cite_export")))
               (cond
                ((null export)
@@ -2120,8 +2119,17 @@ with EXPORT_HUGO_PANDOC_CITATIONS and a bibliography."
                 (add (format "#+cite_export: %s prints plain text. Use ookcite or csl." export)))
                ((and (string-prefix-p "ookcite" export)
                      (not (locate-library "oc-ookcite")))
-                (add "#+cite_export: ookcite, but oc-ookcite.el is not on the load-path."))))
-            (unless (string-match-p "^#\\+print_bibliography:" text)
+                (add "#+cite_export: ookcite, but oc-ookcite.el is not on the load-path."))
+               ((and (string-prefix-p "csl" export) pandoc pandoc-cites)
+                (add "Mixes [cite:@key] and [@key] with #+cite_export: csl, so Org and Pandoc each number and sort their own list. Use ookcite, which hands the [cite:@key] citations to Pandoc."))
+               ((and (string-prefix-p "ookcite" export) pandoc pandoc-cites
+                     (string-match-p "\\[cite/\\(?:n\\|nocite\\)[:/]" text))
+                (add "A nocite citation ([cite/n:...]) has no Pandoc form in the post, so it is dropped. Put the keys in the front matter as :nocite."))))
+            (unless (or (string-match-p "^#\\+print_bibliography:" text)
+                        (and pandoc pandoc-cites
+                             (string-prefix-p "ookcite"
+                                              (or (ookcite--buffer-keyword-value "cite_export")
+                                                  ""))))
               (add "No #+print_bibliography:, so there is no reference list."))
             (unless (or bibliography
                         (and (boundp 'org-cite-global-bibliography)
