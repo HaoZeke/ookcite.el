@@ -6,7 +6,7 @@ work, and to Ridley-style PDF metadata for reading notes.
 ## What It Does
 
 - Resolve DOI, ISBN, title, or messy citation text through OokCite.
-- Append resolved entries to BibTeX files and insert `cite:@key` references.
+- Append resolved entries to BibTeX files and insert `[cite:@key]` references.
 - Search CSL styles and format references.
 - Import/export OokCite collections as BibTeX/RIS, including adding one
   resolved citation directly to a collection with async interactive commands.

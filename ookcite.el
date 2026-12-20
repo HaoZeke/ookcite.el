@@ -130,6 +130,19 @@ When nil, commands consult `org-cite-global-bibliography'."
   :type 'string
   :group 'ookcite)
 
+(defcustom ookcite-citation-syntax 'org-cite
+  "Markup the citation insertion commands write for a key.
+
+`org-cite' writes [cite:@KEY].  Org's own export reads that form, and with
+\"#+cite_export: csl\" and \"#+print_bibliography:\" it prints linked
+citations and a reference list.
+
+`pandoc' writes [@KEY].  ox-hugo hands that form to Pandoc when the post sets
+EXPORT_HUGO_PANDOC_CITATIONS.  ox-hugo cannot use both forms in one post."
+  :type '(choice (const :tag "Org citation [cite:@key]" org-cite)
+                 (const :tag "Pandoc citation [@key]" pandoc))
+  :group 'ookcite)
+
 (defcustom ookcite-after-bibliography-update-hook nil
   "Hook run after `ookcite' updates a BibTeX file."
   :type 'hook
@@ -1051,9 +1064,39 @@ into the BibTeX `file' field when non-nil."
   (when (fboundp 'bibtex-completion-clear-cache)
     (funcall 'bibtex-completion-clear-cache)))
 
+(defun ookcite--citation-markup (key)
+  "Return the citation markup for KEY under `ookcite-citation-syntax'."
+  (if (eq ookcite-citation-syntax 'pandoc)
+      (format "[@%s]" key)
+    (format "[%s:@%s]" ookcite-org-cite-prefix key)))
+
+(defun ookcite--citation-end-at-point ()
+  "Return the position of the closing bracket of the citation around point.
+Return nil when point is not inside a bracketed citation on its line."
+  (let ((position (point))
+        end)
+    (save-excursion
+      (goto-char (line-beginning-position))
+      (while (and (not end)
+                  (re-search-forward
+                   "\\[\\(?:cite[[:alnum:]/_-]*:\\)?[^][\n]*@[[:alnum:]_][^][\n]*\\(\\]\\)"
+                   (line-end-position) t))
+        (when (and (> position (match-beginning 0))
+                   (<= position (match-beginning 1)))
+          (setq end (match-beginning 1)))))
+    end))
+
 (defun ookcite--insert-org-citation-key (key)
-  "Insert org-cite KEY at point."
-  (insert (format "%s:@%s" ookcite-org-cite-prefix key)))
+  "Insert a citation for KEY at point.
+Inside an existing citation, add KEY to it after a semicolon.  Elsewhere
+write a whole bracketed citation, because a bare cite:@KEY is not a citation
+to Org's export or to Pandoc."
+  (let ((end (ookcite--citation-end-at-point)))
+    (if end
+        (save-excursion
+          (goto-char end)
+          (insert (format ";@%s" key)))
+      (insert (ookcite--citation-markup key)))))
 
 (defun ookcite-citation-key-at-point ()
   "Return an org-cite or BibTeX citation key at point, or nil."
@@ -1750,9 +1793,8 @@ When NO-MATERIALIZE is non-nil, return cache paths without extracting."
 (defun ookcite-ridley-embark-insert-citation (candidate)
   "Insert an org-cite reference for Ridley completion CANDIDATE."
   (interactive "sRidley item: ")
-  (insert (format "%s:@%s"
-                  ookcite-org-cite-prefix
-                  (ookcite-ridley--candidate-citation-key candidate))))
+  (ookcite--insert-org-citation-key
+   (ookcite-ridley--candidate-citation-key candidate)))
 
 ;;;###autoload
 (defun ookcite-ridley-embark-add-to-collection (candidate &optional collection-id)

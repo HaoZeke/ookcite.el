@@ -580,5 +580,44 @@
                   (should (equal key "lovelace1843")))))))
       (delete-file file))))
 
+
+(ert-deftest ookcite-test-insert-citation-org-cite ()
+  (let ((ookcite-citation-syntax 'org-cite)
+        (ookcite-org-cite-prefix "cite"))
+    (with-temp-buffer
+      (ookcite--insert-org-citation-key "goswami2026")
+      (should (equal (buffer-string) "[cite:@goswami2026]")))))
+
+(ert-deftest ookcite-test-insert-citation-pandoc ()
+  (let ((ookcite-citation-syntax 'pandoc))
+    (with-temp-buffer
+      (ookcite--insert-org-citation-key "goswami2026")
+      (should (equal (buffer-string) "[@goswami2026]")))))
+
+(ert-deftest ookcite-test-insert-citation-joins-existing-org-cite ()
+  (let ((ookcite-citation-syntax 'org-cite))
+    (with-temp-buffer
+      (insert "see [cite:@first] here")
+      (goto-char (+ (point-min) (length "see [cite:@")))
+      (ookcite--insert-org-citation-key "second")
+      (should (equal (buffer-string) "see [cite:@first;@second] here")))))
+
+(ert-deftest ookcite-test-insert-citation-joins-existing-pandoc ()
+  (let ((ookcite-citation-syntax 'pandoc))
+    (with-temp-buffer
+      (insert "as in [@first] and more")
+      (goto-char (+ (point-min) (length "as in [@")))
+      (ookcite--insert-org-citation-key "second")
+      (should (equal (buffer-string) "as in [@first;@second] and more")))))
+
+(ert-deftest ookcite-test-insert-citation-ignores-plain-links ()
+  (let ((ookcite-citation-syntax 'org-cite))
+    (with-temp-buffer
+      (insert "[[https://example.test/a][a link]] ")
+      (goto-char (point-max))
+      (ookcite--insert-org-citation-key "k")
+      (should (equal (buffer-string)
+                     "[[https://example.test/a][a link]] [cite:@k]")))))
+
 (provide 'ookcite-test)
 ;;; ookcite-test.el ends here
