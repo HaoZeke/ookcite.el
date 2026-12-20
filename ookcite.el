@@ -2038,7 +2038,9 @@ ENTRY overrides the parsed BibTeX entry."
   "Match the start of an Org citation.")
 
 (defconst ookcite--pandoc-cite-regexp
-  "\\[\\(?:[^][:\n]*[ \t]\\)?-?@[[:alnum:]_][^][]*\\]"
+  ;; Keep ':' away from '['.  Emacs treats `[:' as the start of a named
+  ;; character class and signals `invalid-regexp' for `[^][:\n]'.
+  "\\[\\(?:[^]:[\n]*[ \t]\\)?-?@[[:alnum:]_][^][]*\\]"
   "Match a Pandoc citation.")
 
 (declare-function org-before-first-heading-p "org" ())
