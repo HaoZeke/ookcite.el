@@ -172,16 +172,23 @@ make package-lint PACKAGE_LINT_LOAD_PATH=/path/to/package-lint
 `ookcite-insert-org-cite` writes a whole citation, `[cite:@key]` by default.
 Set `ookcite-citation-syntax` to `pandoc` to write `[@key]` instead.
 
-ox-hugo exports one form per post, so the form has to match the post:
+Each form needs its own settings, and a post can use either or both:
 
-- `[cite:@key]` needs `#+bibliography:`, `#+cite_export: csl` and
-  `#+print_bibliography:`, with Pandoc citations off.
+- `[cite:@key]` needs `#+bibliography:`, `#+cite_export: ookcite` (or `csl`) and
+  `#+print_bibliography:`.
 - `[@key]` needs `:EXPORT_HUGO_PANDOC_CITATIONS: t` and a bibliography
   (`:EXPORT_BIBLIOGRAPHY:` or `#+bibliography:`).
+- A post with both needs `ookcite` as the processor and
+  `(oc-ookcite-setup-ox-hugo-pandoc)` in the Emacs setup.
+  It does not need `#+print_bibliography:`; see "Both forms in one post".
 
-A link to an OokCite collection is not a citation. `ookcite-check-export` reports
-a post that links a collection but cites nothing, mixes the two forms, or lacks the
-bibliography settings for the form it uses.
+A link to an OokCite collection is not a citation.
+`ookcite-check-export` reports a post that links a collection but cites
+nothing, or lacks the bibliography settings for the form it uses.
+It does not report a post that cites both ways.
+It does report one that does so with the `csl` processor, which cannot
+hand its citations to Pandoc, or that has a nocite citation, which
+Pandoc cannot print.
 
 ## Export processor for Org and ox-hugo
 
@@ -207,7 +214,8 @@ link-citations:
   the style printed none and the item has a DOI (`oc-ookcite-link-doi`).
 
 Other back-ends get the `csl` output unchanged. ox-hugo adds the "References" heading
-itself and needs Pandoc citations switched off in the post.
+itself. A post with no `[cite:…]` gets nothing from the processor, not even for
+`#+print_bibliography:`, so its `[@key]` citations are left to Pandoc.
 
 ## Pandoc filter for [@key] posts
 
@@ -224,4 +232,84 @@ using the DOI from the `--bibliography` files (`.bib`, `.bibtex` or CSL JSON).
 (oc-ookcite-setup-ox-hugo-pandoc)
 ```
 
-`make test-pandoc` runs the filter over `test/pandoc/sample.md` and checks the markers.
+`make test-pandoc` runs the filter over the fixtures in `test/pandoc` and checks the markers.
+
+## Both forms in one post
+
+ox-hugo's Pandoc step does not look at `#+cite_export:`.
+With `:EXPORT_HUGO_PANDOC_CITATIONS: t` it runs Pandoc over the Markdown
+whenever a `[@key]` is left in it.
+If the processor formatted its own citations and list, Org and Pandoc
+would number, sort and disambiguate each set apart.
+A numeric style would then print `[1]` twice.
+So the processor does not format the citations in such a post.
+
+It hands them over when all of these hold:
+
+- the back-end is ox-hugo (derived from `hugo`);
+- ox-hugo's Pandoc step is on (`:EXPORT_HUGO_PANDOC_CITATIONS:` or
+  `#+hugo_pandoc_citations:`);
+- the post has Pandoc citations: a `[@key]` in the text or in an export
+  snippet (not in a code block), or `nocite` in
+  `#+hugo_custom_front_matter:`.
+
+Then each `[cite:…]` is written as the Pandoc citation that means the
+same, and the processor prints no bibliography.
+Pandoc's citeproc numbers, sorts and disambiguates every citation once,
+and `ookcite.lua` links the result as it does for any `[@key]` post.
+In every other post the processor works as above: a pure `[cite:…]` post
+keeps its processor output (also with Pandoc on), and a pure `[@key]`
+post is not touched.
+
+| Org                                 | Pandoc                           |
+|-------------------------------------|----------------------------------|
+| `[cite:@a]`                         | `[@a]`                           |
+| `[cite:@a;@b]`                      | `[@a; @b]`                       |
+| `[cite:see @a p. 3; also @b ch. 1]` | `[see @a, p. 3; also @b, ch. 1]` |
+| `[cite/na:@a]`, `[cite/y:@a]`       | `[-@a]`                          |
+| `[cite/t:@a]`, `[cite/a:@a]`        | `@a`                             |
+| `[cite/t:see @a p. 3]`              | `see @a [p. 3]`                  |
+| `[cite:pre ;@a;@b; post]`           | `[pre @a; @b, post]`             |
+
+A locator is the start of a suffix (`p. 3`), which Pandoc reads after a
+comma.
+A global prefix goes before the first key and a global suffix after the
+last.
+
+What Pandoc cannot express, and what happens to it:
+
+- **nocite** (`[cite/n:@a]`, `@*`): printed as nothing.
+  Pandoc has no nocite in the body; use `:nocite` in
+  `#+hugo_custom_front_matter:`.
+  `ookcite-check-export` reports it.
+- **author only** (`/a`): printed as the in-text form `@a`, which has
+  the year too.
+- **year only** (`/y`): printed as `[-@a]`, the year in parentheses.
+- **bare** (`/b`): Pandoc has no citation without parentheses, so the
+  parentheses stay.
+  **caps** (`/c`) and **full** (`/f`) are ignored.
+  A style that is not known (`/l`) is printed as a normal citation.
+- **text style with a prefix or suffix**: the prefix is plain text
+  before `@a` and the suffix goes in brackets after it.
+- **markup and brackets in a prefix or suffix**: only the text is used,
+  Org markup is not converted, brackets are removed and a semicolon
+  becomes a comma, because Pandoc would split the citation there.
+- **`#+print_bibliography:`**, its position and its options: ignored.
+  Pandoc prints the list at the end of the post, and ox-hugo adds its
+  one "References" heading before it.
+- **the style file in `#+cite_export: ookcite style.csl`**: ignored.
+  Pandoc uses the style from the front matter (`:csl` in
+  `#+hugo_custom_front_matter:`) or its default.
+- **the bibliography**: Pandoc reads `:EXPORT_BIBLIOGRAPHY:` or
+  `#+bibliography:`, not `org-cite-global-bibliography`, so a mixed post
+  must name a file that has all its keys.
+
+`ookcite.lua` keeps one fallback for a document that already has
+rendered entries when Pandoc runs, which happens when the processor saw
+no Pandoc citation and a `nocite` field then made Pandoc print a list
+too.
+It keeps one `div#refs` with the first entry of each key, org-cite
+entries first.
+It cannot number across the two lists, so in that case a numeric style
+still prints `[1]` twice.
+A post that uses both forms does not get there.
