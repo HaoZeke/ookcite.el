@@ -8,7 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- `ookcite-check-export` (`C-c C-o x`) reports why an Org post that links an OokCite list may export with no citations or reference list: missing citations, a missing bibliography, mixed Org and Pandoc citation forms, or a missing `#+print_bibliography:`.
+- `oc-ookcite.el`, an org-cite export processor named `ookcite`. It formats with `csl` and writes Pandoc-style ids and links, so `[cite:@key]` with `#+print_bibliography:` exports through ox-hugo to linked citations and a reference list.
+- `pandoc/ookcite.lua`, a Pandoc filter that runs after citeproc for `[@key]` posts, and `oc-ookcite-setup-ox-hugo-pandoc` to add it to ox-hugo.
+- `ookcite-check-export` (`C-c C-o x`) reports why an Org post that links an OokCite list may export with no citations or reference list: missing citations, a missing bibliography, mixed Org and Pandoc citation forms, or a missing `#+print_bibliography:`. It accepts `#+cite_export:` with `ookcite` or `csl`.
 
 ### Fixed
 - Citation insertion wrote a bare `cite:@key`, which neither Org's citation export nor Pandoc reads. It now writes `[cite:@key]`, or `[@key]` with `ookcite-citation-syntax` set to `pandoc`, and adds a second key to a citation that is already there.

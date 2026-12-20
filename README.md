@@ -53,7 +53,7 @@ For a MELPA recipe:
 (ookcite
  :fetcher github
  :repo "HaoZeke/ookcite.el"
- :files ("ookcite.el"))
+ :files ("ookcite.el" "oc-ookcite.el" "pandoc/ookcite.lua"))
 ```
 
 ## Authentication
@@ -182,3 +182,46 @@ ox-hugo exports one form per post, so the form has to match the post:
 A link to an OokCite collection is not a citation. `ookcite-check-export` reports
 a post that links a collection but cites nothing, mixes the two forms, or lacks the
 bibliography settings for the form it uses.
+
+## Export processor for Org and ox-hugo
+
+`oc-ookcite.el` registers an org-cite export processor named `ookcite`. It needs
+Org 9.5 or later and the `citeproc` package, and it formats with the `csl` processor.
+
+```org
+#+bibliography: refs.bib
+#+cite_export: ookcite biblio/csl/ieee.csl
+...
+See [cite:@goswami2026].
+...
+#+print_bibliography:
+```
+
+Org loads `oc-ookcite` by name, so the library only has to be on the `load-path`. HTML
+based back-ends, including ox-hugo, get the markup that Pandoc's citeproc writes with
+link-citations:
+
+- an inline citation is `<span class="citation" data-cites="KEY"><a href="#ref-KEY">…`;
+- the list is `<div id="refs" class="references csl-bib-body hanging-indent">`;
+- each entry is `<div id="ref-KEY" class="csl-entry">`, with a doi.org link added when
+  the style printed none and the item has a DOI (`oc-ookcite-link-doi`).
+
+Other back-ends get the `csl` output unchanged. ox-hugo adds the "References" heading
+itself and needs Pandoc citations switched off in the post.
+
+## Pandoc filter for [@key] posts
+
+`pandoc/ookcite.lua` is a Pandoc Lua filter for the other ox-hugo route, `[@key]` with
+`:EXPORT_HUGO_PANDOC_CITATIONS: t`. It runs after `--citeproc`, links a single-key
+citation that citeproc left unlinked, and adds a doi.org link to an entry that has none,
+using the DOI from the `--bibliography` files (`.bib`, `.bibtex` or CSL JSON).
+`oc-ookcite-setup-ox-hugo-pandoc` appends `--lua-filter=…/ookcite.lua` to
+`org-hugo-pandoc-cite-pandoc-args-list`, after `--citeproc`:
+
+```elisp
+(add-to-list 'load-path "/path/to/ookcite.el")
+(require 'oc-ookcite)
+(oc-ookcite-setup-ox-hugo-pandoc)
+```
+
+`make test-pandoc` runs the filter over `test/pandoc/sample.md` and checks the markers.
