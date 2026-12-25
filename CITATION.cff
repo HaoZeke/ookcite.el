@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+title: "ookcite.el"
+message: If you use this software, please cite it with the metadata from this file.
+type: software
+abstract: "Emacs client for OokCite: resolve a DOI, ISBN or messy citation text, append BibTeX, format with CSL styles, and write org-noter reading notes from Ridley PDF metadata. Works with Citar."
+authors:
+  - family-names: Goswami
+    given-names: Rohit
+    email: rgoswami@ieee.org
+    orcid: "https://orcid.org/0000-0002-2393-8056"
+repository-code: "https://github.com/HaoZeke/ookcite.el"
+license: GPL-3.0
+version: "0.1.0"
+date-released: "2026-12-17"
