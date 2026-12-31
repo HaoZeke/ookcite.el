@@ -8,6 +8,10 @@ authors:
     given-names: Rohit
     email: rgoswami@ieee.org
     orcid: "https://orcid.org/0000-0002-2393-8056"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25820809"
+    description: "The concept DOI of the work."
 repository-code: "https://github.com/HaoZeke/ookcite.el"
 license: GPL-3.0-or-later
 version: "0.2.0"
