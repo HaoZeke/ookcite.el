@@ -1,0 +1,30 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "ookcite.el",
+  "description": "Emacs client for OokCite citation lookup, BibTeX management, CSL formatting, collection management, and org-noter reading notes.",
+  "version": "0.2.0",
+  "identifier": "https://doi.org/10.5281/zenodo.25820809",
+  "license": "https://spdx.org/licenses/GPL-3.0-or-later",
+  "url": "https://ookcite.turtletech.us",
+  "codeRepository": "https://github.com/HaoZeke/ookcite.el",
+  "issueTracker": "https://github.com/HaoZeke/ookcite.el/issues",
+  "programmingLanguage": "Emacs Lisp",
+  "applicationCategory": "Scholarly citation verification and bibliography management",
+  "keywords": [
+    "Emacs",
+    "BibTeX",
+    "citations",
+    "org-mode",
+    "bibliography"
+  ],
+  "author": [
+    {
+      "@type": "Person",
+      "@id": "https://orcid.org/0000-0002-2393-8056",
+      "givenName": "Rohit",
+      "familyName": "Goswami",
+      "email": "rgoswami@ieee.org"
+    }
+  ]
+}
