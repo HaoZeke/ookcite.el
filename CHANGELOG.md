@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-30
 
 ### Added
 - `oc-ookcite.el`, an org-cite export processor named `ookcite`. It formats with `csl` and writes Pandoc-style ids and links, so `[cite:@key]` with `#+print_bibliography:` exports through ox-hugo to linked citations and a reference list.
@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `ookcite-check-export` (`C-c C-o x`) reports why an Org post that links an OokCite list may export with no citations or reference list: missing citations, a missing bibliography, or a missing `#+print_bibliography:`. It accepts `#+cite_export:` with `ookcite` or `csl`.
 - `[cite:@key]` and `[@key]` can be used in one post. In an ox-hugo post that has Pandoc citations while ox-hugo's Pandoc step is on, the `ookcite` processor writes each `[cite:…]` as the equivalent `[@key]` and prints no bibliography. One Pandoc citeproc run then numbers, sorts and disambiguates every citation. The README lists the org-cite features that Pandoc cannot express.
 - `ookcite.lua` keeps one `div#refs` with one entry per key when rendered entries are already in the document.
+- `CITATION.cff` with the citation metadata for ookcite.el.
 
 ### Fixed
 - Citation insertion wrote a bare `cite:@key`, which neither Org's citation export nor Pandoc reads. It now writes `[cite:@key]`, or `[@key]` with `ookcite-citation-syntax` set to `pandoc`, and adds a second key to a citation that is already there.

@@ -4,7 +4,7 @@
 
 ;; Author: Rohit Goswami <rgoswami@ieee.org>
 ;; Maintainer: Rohit Goswami <rgoswami@ieee.org>
-;; Version: 0.1.0
+;; Version: 0.2.0
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools, convenience, wp
 ;; URL: https://github.com/HaoZeke/ookcite.el
